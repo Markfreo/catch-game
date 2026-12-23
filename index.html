@@ -47,9 +47,16 @@
   button.go{pointer-events:auto;font:inherit;font-size:20px;padding:8px 22px;border:3px solid var(--ink);
             border-radius:10px;background:#ffd86b;box-shadow:3px 3px 0 var(--ink);cursor:pointer;margin-top:12px;color:var(--ink)}
   #game{touch-action:none;-webkit-user-select:none;user-select:none}
-  .touch{display:none;position:absolute;bottom:8px;left:8px;right:8px;justify-content:space-between;pointer-events:none}
-  .touch span{background:rgba(22,22,22,.55);color:#fff;font-size:13px;padding:6px 12px;border-radius:8px}
-  @media (pointer:coarse){ .touch{display:flex} }
+  .top-btns{display:flex;gap:8px;align-items:center}
+  #rulesBtn{font:inherit;font-size:15px;padding:6px 12px;border:3px solid var(--ink);border-radius:10px;
+            background:#ffd86b;box-shadow:2px 2px 0 var(--ink);cursor:pointer;color:var(--ink)}
+  .modal{position:fixed;inset:0;background:rgba(22,22,22,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+  .modal .card{background:var(--panel);border:3px solid var(--ink);border-radius:14px;box-shadow:4px 4px 0 var(--ink);
+               padding:20px 22px;max-width:380px;width:100%}
+  .modal h2{margin:0 0 12px;font-size:24px}
+  .modal ol{margin:0 0 14px;padding-left:22px;line-height:1.7;font-size:16px}
+  .modal .close{font:inherit;font-size:17px;width:100%;padding:8px;border:3px solid var(--ink);border-radius:10px;
+                background:#ffd86b;box-shadow:2px 2px 0 var(--ink);cursor:pointer;color:var(--ink)}
   @media (max-width:480px){
     body{padding:10px}
     h1{font-size:26px}
@@ -68,13 +75,15 @@
       <h1>張嘴接住！</h1>
       <div class="tag">頭往左右歪移動，張開嘴巴才接得到</div>
     </div>
-    <button id="mute" title="聲音">🔊</button>
+    <div class="top-btns">
+      <button id="rulesBtn">遊戲規則</button>
+      <button id="mute" title="聲音">🔊</button>
+    </div>
   </header>
 
   <div class="grid">
     <div class="box stage">
       <canvas id="game" width="400" height="520"></canvas>
-      <div class="touch"><span>◀ 按住左邊</span><span>按住右邊 ▶</span></div>
       <div class="overlay" id="overlay">
         <div id="ovTitle" style="font-size:30px">準備好了嗎？</div>
         <div id="ovSub" style="font-size:15px;margin-top:6px">頭歪過去對準，接到前把嘴巴張開！</div>
@@ -100,7 +109,21 @@
 
     <div class="box lives" id="lives"><small>還有幾條命</small></div>
   </div>
-  <div class="hint">手機：歪頭控制，或按住畫面左／右半邊｜電腦：← → 或 A / D</div>
+  <div class="modal" id="rules" hidden>
+  <div class="card">
+    <h2>遊戲規則</h2>
+    <ol>
+      <li>按「開始」，允許使用相機。</li>
+      <li><b>頭往左歪、往右歪</b>，移動角色對準掉下來的大屌燒。</li>
+      <li>大屌燒掉到嘴邊時，<b>嘴巴要張開</b>才吃得到。</li>
+      <li>吃到一個加 1 分，速度會越來越快。</li>
+      <li>沒對準或沒張嘴都算漏接，<b>漏接 5 個就結束</b>。</li>
+      <li>沒有相機時，按住畫面左／右半邊也能移動。</li>
+    </ol>
+    <button class="close" id="rulesClose">知道了</button>
+  </div>
+</div>
+<div class="hint">手機：歪頭控制，或按住畫面左／右半邊｜電腦：← → 或 A / D</div>
 </div>
 
 <script type="module">
@@ -385,6 +408,9 @@ function gameOver() {
 }
 
 $('startBtn').onclick = startGame;
+$('rulesBtn').onclick = () => { $('rules').hidden = false; };
+$('rulesClose').onclick = () => { $('rules').hidden = true; };
+$('rules').onclick = e => { if (e.target.id === 'rules') $('rules').hidden = true; };
 addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft' || e.key === 'a') keyDir = -1;
   if (e.key === 'ArrowRight' || e.key === 'd') keyDir = 1;
