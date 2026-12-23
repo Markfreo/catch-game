@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>張嘴接住！</title>
+<style>
+  :root{--ink:#161616;--paper:#efe8da;--panel:#f6f1e6;--belt:#4b4b4b}
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{margin:0;min-height:100vh;background:var(--paper);color:var(--ink);
+       font-family:"Chalkboard SE","Comic Sans MS","PingFang TC",sans-serif;
+       display:flex;justify-content:center;align-items:flex-start;padding:18px}
+  .wrap{width:min(560px,100%)}
+  header{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:6px}
+  h1{margin:0;font-size:34px;letter-spacing:1px}
+  .tag{font-size:13px;color:#4a4540;margin-top:-2px}
+  #mute{background:none;border:none;font-size:22px;cursor:pointer}
+  .grid{display:grid;grid-template-columns:1fr 120px;gap:10px}
+  .box{border:3px solid var(--ink);border-radius:12px;background:var(--panel);box-shadow:3px 3px 0 var(--ink)}
+  #game{display:block;width:100%;height:auto;border-radius:9px}
+  .stats{display:flex;flex-direction:column;align-items:center;padding:10px 10px}
+  .stat{text-align:center;width:100%;padding:8px 4px;border-bottom:2px solid var(--ink)}
+  .stat:last-child{border-bottom:none}
+  .stat small{display:block;font-size:13px}
+  .stat b{font-size:40px;line-height:1}
+  .stat b.mid{font-size:26px}
+  .bar{height:10px;border:2px solid var(--ink);border-radius:8px;margin:6px 8px 0;overflow:hidden}
+  .bar i{display:block;height:100%;width:0;background:#e0a040}
+  .cam{position:relative;overflow:hidden;aspect-ratio:4/3}
+  .cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+  .cam .lbl{position:absolute;top:6px;font-size:11px;background:var(--ink);color:#fff;padding:4px 8px;border-radius:4px}
+  .cam .l{left:6px}.cam .r{right:6px}
+  .cam .status{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);font-size:11px;
+               background:#c9f27a;color:var(--ink);padding:4px 10px;border-radius:4px;white-space:nowrap}
+  .cam .mouth{position:absolute;top:34px;left:50%;transform:translateX(-50%);font-size:12px;background:#ffd86b;
+               color:var(--ink);padding:4px 10px;border-radius:4px;white-space:nowrap;border:2px solid var(--ink)}
+  .cam .mouth.shut{background:#f3c9c0}
+  .cam .msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;
+            font-size:14px;padding:10px;background:var(--panel)}
+  .lives{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;padding:12px;place-items:center}
+  .lives small{grid-column:1/-1;font-size:13px}
+  .life{width:38px;height:38px}
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+           color:#fff;text-align:center;pointer-events:none;background:rgba(22,22,22,.78);border-radius:9px}
+  .stage{position:relative}
+  button.go{pointer-events:auto;font:inherit;font-size:20px;padding:8px 22px;border:3px solid var(--ink);
+            border-radius:10px;background:#ffd86b;box-shadow:3px 3px 0 var(--ink);cursor:pointer;margin-top:12px;color:var(--ink)}
+  #game{touch-action:none;-webkit-user-select:none;user-select:none}
+  .touch{display:none;position:absolute;bottom:8px;left:8px;right:8px;justify-content:space-between;pointer-events:none}
+  .touch span{background:rgba(22,22,22,.55);color:#fff;font-size:13px;padding:6px 12px;border-radius:8px}
+  @media (pointer:coarse){ .touch{display:flex} }
+  @media (max-width:480px){
+    body{padding:10px}
+    h1{font-size:26px}
+    .grid{grid-template-columns:1fr 92px;gap:8px}
+    .stat b{font-size:30px}.stat b.mid{font-size:20px}
+    .life{width:30px;height:30px}
+    .lives{padding:10px;gap:4px}
+  }
+  .hint{font-size:12px;color:#4a4540;margin-top:8px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>張嘴接住！</h1>
+      <div class="tag">頭往左右歪移動，張開嘴巴才接得到</div>
+    </div>
+    <button id="mute" title="聲音">🔊</button>
+  </header>
+
+  <div class="grid">
+    <div class="box stage">
+      <canvas id="game" width="400" height="520"></canvas>
+      <div class="touch"><span>◀ 按住左邊</span><span>按住右邊 ▶</span></div>
+      <div class="overlay" id="overlay">
+        <div id="ovTitle" style="font-size:30px">準備好了嗎？</div>
+        <div id="ovSub" style="font-size:15px;margin-top:6px">頭歪過去對準，接到前把嘴巴張開！</div>
+        <button class="go" id="startBtn">開始</button>
+      </div>
+    </div>
+
+    <div class="box stats">
+      <div class="stat"><small>吃到</small><b id="score">0</b></div>
+      <div class="stat"><small>最高</small><b class="mid" id="best">0</b></div>
+      <div class="stat"><small>速度</small><b class="mid" id="speed">4.5</b>
+        <div class="bar"><i id="speedBar"></i></div></div>
+    </div>
+
+    <div class="box cam">
+      <video id="video" playsinline muted></video>
+      <canvas id="camDots"></canvas>
+      <span class="lbl l">&lt; 往左歪</span><span class="lbl r">往右歪 &gt;</span>
+      <span class="status" id="camStatus" hidden>抓到臉了</span>
+      <span class="mouth" id="mouthStatus" hidden>嘴巴：閉上</span>
+      <div class="msg" id="camMsg">按「開始」後會開鏡頭<br>也可以按住畫面左／右邊玩</div>
+    </div>
+
+    <div class="box lives" id="lives"><small>還有幾條命</small></div>
+  </div>
+  <div class="hint">手機：歪頭控制，或按住畫面左／右半邊｜電腦：← → 或 A / D</div>
+</div>
+
+<script type="module">
+/* ================== 設定（換人物圖只要改這裡） ================== */
+const CONFIG = {
+  // 人物圖：橫躺、頭在右邊、臉朝上、嘴張開。放在同一個資料夾，檔名 character.png
+  characterSrc: 'character.png',
+  characterWidth: 230,          // 畫在遊戲裡的寬度（像素）
+  mouth: { x: 0.80, y: 0.42 },  // 嘴巴在人物圖裡的位置（0～1，左上角是 0,0）
+  foodName: '大屌燒',
+  lives: 5,
+  startSpeed: 4.5,
+  speedStep: 0.1,               // 每接到一個加多少速度
+  maxSpeed: 12,
+  tiltDeadzone: 3,              // 頭歪幾度以內當作沒動
+  tiltFull: 18,                 // 頭歪幾度就移到最邊邊
+  mouthOpenAt: 0.07,            // 嘴巴張多開算「張開」（上下唇距離 ÷ 臉長）
+  mouthCloseAt: 0.045,          // 小於這個算「閉上」
+};
+/* ================================================================ */
+
+const cv = document.getElementById('game');
+const ctx = cv.getContext('2d');
+const W = cv.width, H = cv.height;
+const BELT = { x: 34, w: W - 68, top: 0, bottom: H - 120 };
+const PERSON_Y = H - 92;               // 人物躺的位置（圖的垂直中心）
+const $ = id => document.getElementById(id);
+
+/* ---------- 人物圖：有 character.png 就用，沒有就畫替代人 ---------- */
+const charImg = new Image();
+let charReady = false;
+charImg.onload = () => { charReady = true; };
+charImg.src = CONFIG.characterSrc;
+
+/* ---------- 狀態 ---------- */
+let state = 'menu';          // menu | countdown | play | over
+let score = 0, lives = CONFIG.lives, speed = CONFIG.startSpeed;
+let best = +localStorage.getItem('zzjz-best') || 0;
+let foods = [], pows = [], crumbs = [];
+let px = W / 2, targetX = W / 2;      // 人物（嘴巴）水平位置
+let mouthOpen = 1, chew = 0;
+let spawnTimer = 0, countdown = 0, beltOffset = 0, lastT = 0;
+let keyDir = 0, faceTilt = null, playerMouthOpen = true;
+let muted = false;
+
+$('best').textContent = best;
+renderLives();
+
+/* ---------- 聲音（簡單合成音，不用外部檔案） ---------- */
+let actx;
+function beep(freq, dur, type = 'square', vol = .08) {
+  if (muted) return;
+  actx ??= new (window.AudioContext || window.webkitAudioContext)();
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, actx.currentTime);
+  g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + dur);
+  o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + dur);
+}
+$('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? '🔇' : '🔊'; };
+
+/* ---------- 手繪感小工具 ---------- */
+const rnd = (a, b) => a + Math.random() * (b - a);
+function wobblyLine(x1, y1, x2, y2, w = 3) {
+  ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1 + rnd(-.6, .6), y1 + rnd(-.6, .6));
+  const mx = (x1 + x2) / 2 + rnd(-1, 1), my = (y1 + y2) / 2 + rnd(-1, 1);
+  ctx.quadraticCurveTo(mx, my, x2 + rnd(-.6, .6), y2 + rnd(-.6, .6)); ctx.stroke();
+}
+
+/* ---------- 畫面 ---------- */
+function drawBelt(dt) {
+  ctx.fillStyle = '#f6f1e6'; ctx.fillRect(0, 0, W, H);
+  // 側邊扶手
+  ctx.fillStyle = '#2c2c2c'; ctx.fillRect(10, 0, 26, BELT.bottom + 10); ctx.fillRect(W - 36, 0, 26, BELT.bottom + 10);
+  // 履帶
+  ctx.fillStyle = '#4b4b4b'; ctx.fillRect(BELT.x, 0, BELT.w, BELT.bottom);
+  beltOffset = (beltOffset + speed * 60 * dt) % 46;
+  ctx.strokeStyle = '#5d5d5d';
+  for (let y = -46 + beltOffset; y < BELT.bottom; y += 46) {
+    for (let i = 0; i < 5; i++) {
+      const x = BELT.x + 20 + i * (BELT.w - 40) / 4 + (i % 2 ? 14 : 0);
+      ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y + (i * 9) % 46); ctx.lineTo(x, y + (i * 9) % 46 + 10); ctx.stroke();
+    }
+  }
+  // 尾端滾筒
+  ctx.fillStyle = '#d9d2c1'; ctx.fillRect(10, BELT.bottom, W - 20, 12);
+  ctx.strokeStyle = '#161616';
+  wobblyLine(BELT.x, 0, BELT.x, BELT.bottom); wobblyLine(BELT.x + BELT.w, 0, BELT.x + BELT.w, BELT.bottom);
+  wobblyLine(10, BELT.bottom, W - 10, BELT.bottom); wobblyLine(10, BELT.bottom + 12, W - 10, BELT.bottom + 12);
+  ctx.lineWidth = 3; ctx.strokeRect(10, 0, 26, BELT.bottom + 12); ctx.strokeRect(W - 36, 0, 26, BELT.bottom + 12);
+  // 地板
+  ctx.fillStyle = '#efe8da'; ctx.fillRect(0, BELT.bottom + 12, W, H);
+}
+
+const SNACK_PATH = new Path2D('M-13,-40 C-15,-52 -7,-58 0,-58 C7,-58 15,-52 13,-40 C16,-38 16,-33 12,-31 L12,22 C22,22 28,30 26,40 C24,50 12,52 2,46 L-2,46 C-12,52 -24,50 -26,40 C-28,30 -22,22 -12,22 L-12,-31 C-16,-33 -16,-38 -13,-40 Z');
+const FLAVORS = [
+  { name: '招牌原味',   c: '#e9a645', dot: '#b06a1c' },
+  { name: '黑金巧克力', c: '#3a2824', dot: '#140c0a' },
+  { name: '少女草莓',   c: '#ec8fa6', dot: '#b85470' },
+  { name: '香濃牛奶',   c: '#f0cf88', dot: '#b8862e' },
+  { name: '焦糖拿鐵',   c: '#a8693a', dot: '#6b3c1a' },
+  { name: '古早黑糖',   c: '#6b4128', dot: '#3a2010' },
+];
+const DOTS = [[5,-8],[-3,4],[6,12],[-14,36],[16,34],[3,-46]];
+function drawFood(f) {
+  const fl = FLAVORS[f.flavor];
+  ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(Math.PI + f.rot * .4); ctx.scale(.42, .42);
+  ctx.fillStyle = fl.c; ctx.strokeStyle = '#161616'; ctx.lineWidth = 6; ctx.lineJoin = 'round';
+  ctx.fill(SNACK_PATH); ctx.stroke(SNACK_PATH);
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(-12, -31); ctx.quadraticCurveTo(0, -27, 12, -31); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, 24); ctx.lineTo(0, 44); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-5, -18); ctx.lineTo(-5, 10); ctx.stroke();
+  ctx.fillStyle = fl.dot; for (const [x, y] of DOTS) { ctx.beginPath(); ctx.arc(x, y, 2.4, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+
+// 人物：圖片中「嘴巴」對準 px
+function drawPerson() {
+  const w = CONFIG.characterWidth;
+  if (charReady) {
+    const h = w * charImg.height / charImg.width;
+    const left = px - w * CONFIG.mouth.x, top = PERSON_Y - h * CONFIG.mouth.y;
+    ctx.drawImage(charImg, left, top, w, h);
+    return;
+  }
+  // 替代人（之後換成真的人物圖）
+  ctx.save(); ctx.translate(px, PERSON_Y);
+  ctx.strokeStyle = '#161616'; ctx.lineWidth = 3;
+  ctx.fillStyle = '#5b6d8a'; ctx.beginPath(); ctx.roundRect(-190, -18, 90, 40, 8); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ece4cf'; ctx.beginPath(); ctx.roundRect(-104, -30, 80, 62, 12); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#1f1b19'; ctx.beginPath(); ctx.ellipse(12, 2, 34, 38, 0, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#f0d3bc'; ctx.beginPath(); ctx.ellipse(0, 0, 26, 30, 0, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#161616';
+  ctx.beginPath(); ctx.arc(6, -10, 3, 0, 7); ctx.arc(6, 10, 3, 0, 7); ctx.fill();
+  ctx.fillStyle = '#5c1c1c';
+  const m = 4 + 8 * mouthOpen + (chew > 0 ? Math.sin(chew * 30) * 3 : 0);
+  ctx.beginPath(); ctx.ellipse(-12, 0, Math.max(2, m * .7), Math.max(3, m), 0, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+function drawPow(p) {
+  ctx.save(); ctx.translate(p.x, p.y); ctx.scale(p.s, p.s); ctx.rotate(-.12);
+  ctx.fillStyle = '#f3c9c0'; ctx.strokeStyle = '#161616'; ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let i = 0; i < 24; i++) {
+    const r = i % 2 ? 26 : 46, a = i / 24 * Math.PI * 2;
+    ctx.lineTo(Math.cos(a) * r * 1.3, Math.sin(a) * r);
+  }
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#161616'; ctx.font = `bold ${p.text.length > 4 ? 18 : 22}px "Comic Sans MS","PingFang TC",sans-serif`; ctx.textAlign = 'center';
+  ctx.fillText(p.text, 0, 8); ctx.restore();
+}
+
+function drawCrumbs(dt) {
+  for (const c of crumbs) { c.x += c.vx * dt; c.y += c.vy * dt; c.vy += 500 * dt; c.life -= dt;
+    ctx.fillStyle = '#fbf6ea'; ctx.strokeStyle = '#161616'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(c.x, c.y, 3, 0, 7); ctx.fill(); ctx.stroke(); }
+  crumbs = crumbs.filter(c => c.life > 0);
+}
+
+/* ---------- 遊戲邏輯 ---------- */
+function spawn() {
+  const margin = 30;
+  // 第一階段讓食物多半掉在中間附近，之後越來越分散
+  const spread = Math.min(1, .35 + score * .03);
+  const cx = W / 2, half = (BELT.w / 2 - margin) * spread;
+  foods.push({ x: rnd(cx - half, cx + half), y: -20, rot: rnd(-.3, .3), flavor: Math.floor(Math.random() * FLAVORS.length) });
+}
+
+function update(dt) {
+  // 控制：頭歪 → 目標位置；沒有臉就用鍵盤
+  if (faceTilt !== null && !keyDir) {
+    let t = faceTilt;
+    const s = Math.sign(t), a = Math.max(0, Math.abs(t) - CONFIG.tiltDeadzone);
+    const n = Math.min(1, a / (CONFIG.tiltFull - CONFIG.tiltDeadzone)) * s;
+    targetX = W / 2 + n * (BELT.w / 2 - 20);
+  } else if (keyDir) {
+    targetX = Math.max(BELT.x + 20, Math.min(BELT.x + BELT.w - 20, targetX + keyDir * 320 * dt));
+  }
+  px += (targetX - px) * Math.min(1, dt * 12);
+
+  chew = Math.max(0, chew - dt);
+  const wantOpen = faceTilt === null ? 1 : (playerMouthOpen ? 1 : .1);
+  mouthOpen += ((chew > 0 ? .2 : wantOpen) - mouthOpen) * Math.min(1, dt * 10);
+
+  if (state !== 'play') return;
+
+  spawnTimer -= dt;
+  if (spawnTimer <= 0) { spawn(); spawnTimer = Math.max(.45, 1.6 - speed * .1) * rnd(.8, 1.2); }
+
+  const vy = speed * 60;
+  const mouthY = PERSON_Y;
+  for (const f of foods) {
+    f.y += vy * dt; f.rot += dt * .6;
+    if (!f.done && f.y >= mouthY - 6) {
+      f.done = true;
+      const lined = Math.abs(f.x - px) < 26;
+      const open = faceTilt === null || playerMouthOpen;   // 沒鏡頭時當作一直張嘴
+      if (lined && open) {                      // 接到了
+        score++; speed = Math.min(CONFIG.maxSpeed, speed + CONFIG.speedStep);
+        chew = .35; beep(660, .08, 'square'); beep(990, .1, 'triangle', .05);
+        for (let i = 0; i < 6; i++) crumbs.push({ x: px, y: mouthY - 8, vx: rnd(-90, 90), vy: rnd(-220, -80), life: .5 });
+        f.eaten = true;
+      } else {                                  // 漏接
+        lives--; pows.push({ x: f.x, y: mouthY - 40, s: .2, life: .7, text: lined && !open ? '沒張嘴!' : 'POW!' });
+        beep(120, .25, 'sawtooth', .1);
+        renderLives();
+        if (lives <= 0) return gameOver();
+      }
+    }
+  }
+  foods = foods.filter(f => !f.eaten && f.y < H + 30);
+  for (const p of pows) { p.life -= dt; p.s += (1 - p.s) * Math.min(1, dt * 14); }
+  pows = pows.filter(p => p.life > 0);
+
+  $('score').textContent = score;
+  $('speed').textContent = speed.toFixed(1);
+  $('speedBar').style.width = ((speed - CONFIG.startSpeed) / (CONFIG.maxSpeed - CONFIG.startSpeed) * 100) + '%';
+}
+
+function render(dt) {
+  drawBelt(dt);
+  for (const f of foods) drawFood(f);
+  drawPerson();
+  drawCrumbs(dt);
+  for (const p of pows) drawPow(p);
+  if (state === 'countdown') {
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(BELT.x, 0, BELT.w, BELT.bottom);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+    ctx.font = 'bold 96px "Comic Sans MS",sans-serif'; ctx.fillText(Math.ceil(countdown), W / 2, 230);
+    ctx.font = '20px "Comic Sans MS","PingFang TC",sans-serif'; ctx.fillText('頭擺正，待在中間', W / 2, 270);
+    ctx.fillText('接的時候要張嘴', W / 2, 298);
+    ctx.textAlign = 'left';
+  }
+}
+
+function loop(t) {
+  const dt = Math.min(.05, (t - lastT) / 1000 || 0); lastT = t;
+  if (state === 'countdown') {
+    const before = Math.ceil(countdown); countdown -= dt;
+    if (Math.ceil(countdown) !== before && countdown > 0) beep(440, .1);
+    if (countdown <= 0) { state = 'play'; beep(880, .15); }
+  }
+  update(dt); render(dt);
+  requestAnimationFrame(loop);
+}
+
+function renderLives() {
+  const box = $('lives');
+  box.querySelectorAll('.life').forEach(n => n.remove());
+  for (let i = 0; i < CONFIG.lives; i++) {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '-20 -20 40 40'); s.classList.add('life');
+    const alive = i < lives;
+    s.setAttribute('viewBox', '-34 -64 68 120');
+    s.innerHTML = `<path d="M-13,-40 C-15,-52 -7,-58 0,-58 C7,-58 15,-52 13,-40 C16,-38 16,-33 12,-31 L12,22 C22,22 28,30 26,40 C24,50 12,52 2,46 L-2,46 C-12,52 -24,50 -26,40 C-28,30 -22,22 -12,22 L-12,-31 C-16,-33 -16,-38 -13,-40 Z"
+       fill="${alive ? '#e9a645' : '#d8d2c4'}" stroke="#161616" stroke-width="5"/>` +
+       (alive ? '' : `<path d="M-30,-40 L30,40 M30,-40 L-30,40" stroke="#c0392b" stroke-width="7"/>`);
+    box.appendChild(s);
+  }
+}
+
+function startGame() {
+  score = 0; lives = CONFIG.lives; speed = CONFIG.startSpeed;
+  foods = []; pows = []; crumbs = []; spawnTimer = .4;
+  px = targetX = W / 2; renderLives();
+  $('score').textContent = 0; $('speed').textContent = speed.toFixed(1); $('speedBar').style.width = '0%';
+  $('overlay').hidden = true;
+  state = 'countdown'; countdown = 3;
+  startCamera();
+}
+
+function gameOver() {
+  state = 'over';
+  if (score > best) { best = score; localStorage.setItem('zzjz-best', best); $('best').textContent = best; }
+  $('ovTitle').textContent = `吃了 ${score} 個${CONFIG.foodName}！`;
+  $('ovSub').textContent = score >= best && score > 0 ? '新紀錄！' : `最高紀錄 ${best} 個`;
+  $('startBtn').textContent = '再玩一次';
+  $('overlay').hidden = false;
+}
+
+$('startBtn').onclick = startGame;
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft' || e.key === 'a') keyDir = -1;
+  if (e.key === 'ArrowRight' || e.key === 'd') keyDir = 1;
+  if (e.key === ' ' && (state === 'menu' || state === 'over')) { e.preventDefault(); startGame(); }
+});
+addEventListener('keyup', e => {
+  if ((e.key === 'ArrowLeft' || e.key === 'a') && keyDir === -1) keyDir = 0;
+  if ((e.key === 'ArrowRight' || e.key === 'd') && keyDir === 1) keyDir = 0;
+});
+
+/* ---------- 觸控：按住畫面左半邊往左、右半邊往右 ---------- */
+const touches = new Map();
+function touchDir() {
+  let d = 0; for (const v of touches.values()) d += v;
+  keyDir = Math.sign(d);
+}
+cv.addEventListener('pointerdown', e => {
+  const r = cv.getBoundingClientRect();
+  touches.set(e.pointerId, (e.clientX - r.left) < r.width / 2 ? -1 : 1);
+  cv.setPointerCapture(e.pointerId); touchDir(); e.preventDefault();
+});
+cv.addEventListener('pointermove', e => {
+  if (!touches.has(e.pointerId)) return;
+  const r = cv.getBoundingClientRect();
+  touches.set(e.pointerId, (e.clientX - r.left) < r.width / 2 ? -1 : 1); touchDir();
+});
+for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, e => { touches.delete(e.pointerId); touchDir(); });
+
+/* ---------- 鏡頭＋臉部追蹤（頭往左右歪） ---------- */
+let camStarted = false;
+async function startCamera() {
+  if (camStarted) return; camStarted = true;
+  const msg = $('camMsg');
+  try {
+    msg.innerHTML = '開鏡頭中…';
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' } });
+    const video = $('video'); video.srcObject = stream; await video.play();
+    msg.innerHTML = '載入臉部辨識中…';
+    const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+    const fileset = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    const model = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+    let landmarker;
+    try {
+      landmarker = await vision.FaceLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: model, delegate: 'GPU' }, runningMode: 'VIDEO', numFaces: 1 });
+    } catch {
+      landmarker = await vision.FaceLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: model, delegate: 'CPU' }, runningMode: 'VIDEO', numFaces: 1 });
+    }
+    msg.hidden = true;
+    const dots = $('camDots'), dctx = dots.getContext('2d');
+    let smooth = 0;
+    const track = () => {
+      if (video.readyState >= 2) {
+        const res = landmarker.detectForVideo(video, performance.now());
+        dots.width = video.videoWidth; dots.height = video.videoHeight;
+        dctx.clearRect(0, 0, dots.width, dots.height);
+        const lm = res.faceLandmarks?.[0];
+        if (lm) {
+          // 兩眼外角連線的角度 = 頭歪的角度；畫面是鏡像，所以往右歪 = 角色往右
+          const a = lm[33], b = lm[263];
+          const deg = Math.atan2((b.y - a.y) * dots.height, (b.x - a.x) * dots.width) * 180 / Math.PI;
+          smooth += (-deg - smooth) * .35;
+          faceTilt = smooth;
+          // 嘴巴開合：上唇內側(13)到下唇內側(14)的距離 ÷ 額頭(10)到下巴(152)
+          const gap = Math.hypot(lm[13].x - lm[14].x, lm[13].y - lm[14].y);
+          const faceLen = Math.hypot(lm[10].x - lm[152].x, lm[10].y - lm[152].y);
+          const ratio = gap / faceLen;
+          if (ratio > CONFIG.mouthOpenAt) playerMouthOpen = true;
+          else if (ratio < CONFIG.mouthCloseAt) playerMouthOpen = false;
+          $('mouthStatus').hidden = false;
+          $('mouthStatus').textContent = playerMouthOpen ? '嘴巴：張開 😮' : '嘴巴：閉上 😐';
+          $('mouthStatus').classList.toggle('shut', !playerMouthOpen);
+          $('camStatus').hidden = false;
+          dctx.fillStyle = '#c9f27a';
+          for (let i = 0; i < lm.length; i += 6) dctx.fillRect(lm[i].x * dots.width - 1, lm[i].y * dots.height - 1, 2.5, 2.5);
+        } else { faceTilt = null; $('camStatus').hidden = true; $('mouthStatus').hidden = true; }
+      }
+      requestAnimationFrame(track);
+    };
+    track();
+  } catch (err) {
+    console.warn('鏡頭無法使用：', err);
+    msg.hidden = false;
+    msg.innerHTML = '鏡頭打不開<br>按住畫面左／右邊來玩';
+    faceTilt = null;
+  }
+}
+
+// 測試用：在主控台呼叫 __step(秒數) 可以快轉遊戲
+window.__face = (tilt, open) => { faceTilt = tilt; playerMouthOpen = open; };
+window.__step = (sec) => { for (let i = 0; i < sec * 60; i++) { if (state === "countdown") { countdown -= 1/60; if (countdown <= 0) state = "play"; } update(1/60); } render(0); return { state, score, lives, speed: +speed.toFixed(1) }; };
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
